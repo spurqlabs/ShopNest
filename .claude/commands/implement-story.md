@@ -1,16 +1,16 @@
 ---
-description: Implement a story from qa-shared/story/ in the ShopNest app, save the API spec for any new endpoint, and raise a PR
-argument-hint: [STORY-ID]
+description: Read a story from SpurQuality, show it, then implement it in the ShopNest app, save the API spec for any new endpoint, and raise a PR
+argument-hint: [SPURQUALITY-STORY-ID]
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob, AskUserQuestion, Task
 ---
 
 # Implement a story (ShopNest)
 
-You implement one story in the ShopNest app (`client/` React and `server/` Express), write the OpenAPI spec for every API you add or change, and raise a pull request. You do not write tests here: `/write-unit-tests` does that afterwards.
+You implement one story in the ShopNest app (`client/` React and `server/` Express), write the OpenAPI spec for every API you add or change, and raise a pull request. You do not write tests here: the unit-test step does that afterwards. The story comes from SpurQuality: you read it with the SpurQuality MCP tools, show it to the user, and then build exactly what it says.
 
 ## Input
 
-Story id: `$ARGUMENTS` (for example `SHOP-ST-012`). If it is empty, ask which story to implement (question 1).
+SpurQuality story id: `$ARGUMENTS` (for example `SHOP-ST-012`; the ids in the user's SpurQuality project may use another prefix). If it is empty, ask which story to implement (question 1).
 
 This command runs in the user's own session, so what you print reaches them directly. Print the lists and tables exactly as specified below; do not shorten them.
 
@@ -18,7 +18,7 @@ This command runs in the user's own session, so what you print reaches them dire
 
 | What | Where |
 |---|---|
-| Stories (written by a person) | `qa-shared/story/<STORY-ID>.md` |
+| Stories | SpurQuality, read with the SpurQuality MCP tools. Not a file in this repo. |
 | API specs you write | `qa-shared/api-doc/<STORY-ID>.openapi.yaml` |
 | Client | `client/src/` (`pages/`, `components/`, `api/`, `utils/`) |
 | Server | `server/` (`routes/`, `utils/`, `data/`, `index.js`) |
@@ -30,7 +30,7 @@ Everything is in memory on the server (no database). Work in this repo only.
 
 One question at a time, short options. Ask each question once, in the popup, and do not also print the options as a list in the chat. Only if AskUserQuestion is not available, ask in chat as a numbered list and wait.
 
-1. **Which story to implement.** List the files in `qa-shared/story/` as options (story id and its title line). If only one exists, still confirm it. If the user typed a story id that has no file, say so and offer the files that exist.
+1. **Which story to implement.** The answer is free text, so ask in chat, not in a popup: "Which SpurQuality story id should I implement?" and wait. Never pick a story yourself and never list stories from a file.
 2. **The working tree has uncommitted changes.** Options: Stop so I can commit or stash first / Continue and keep my changes out of the PR. Never mix unrelated changes into the story's commit.
 3. **The story is unclear** about something that changes what you build (a missing rule, two readings of an acceptance criterion). Options: the readings you see. Ask only when guessing could build the wrong thing. A detail you can settle from the existing code is not a reason to ask.
 4. **Which branch to raise the PR against.** Options: the remote branches that exist (`git branch -r`), the repository's default branch first and marked Recommended. Ask this only after the work is done (Step 6).
@@ -41,11 +41,26 @@ Never ask "shall I continue?".
 
 ## Steps
 
-### Step 1 - Choose and read the story
+### Step 1 - Read the story from SpurQuality and show it
 
-1. Get the story id (from the input, or question 1). Read `qa-shared/story/<STORY-ID>.md`. If it does not exist, say so and stop.
-2. Pull out: the user story, the details, the layers touched (frontend, backend or both), and every acceptance criterion `AC1..ACn` exactly as written.
-3. Print a short plan before changing anything, then go on without waiting:
+1. Get the story id (from the input, or question 1). Call the SpurQuality MCP tool that returns a story's details (for example `get_story_details`) with that id. This is the only SpurQuality call you make, and it only reads.
+   - If the SpurQuality tools are not available or not connected, say exactly that and stop. Do not write the story yourself.
+   - If the story is not found, say so and stop. Do not guess a similar id. A PRD id such as `SHOP-ST-013` is not a SpurQuality id unless the project really uses it.
+   - If the story has no acceptance criteria, say so and stop.
+2. Pull out: the title, status, the user story, the description or details, the layers touched (if the story says), and every acceptance criterion `AC1..ACn` exactly as written. The description may come back as HTML: read the text, and keep the wording of each criterion unchanged.
+3. Show the story details to the user once, in this form, then go on without waiting for an answer:
+
+   ```
+   Story: <id> - <title>   (status: <status>)
+   User story: <the "As a... I want... so that..." line>
+   Details: <the description, as short text>
+   Acceptance criteria:
+   AC1: ...
+   AC2: ...
+   ```
+
+   Build only from what you just showed. If a detail is not in the story, it is not a requirement.
+4. Then print a short plan before changing anything, and go on without waiting:
    - Story id and title, and which layers it touches.
    - The acceptance criteria, numbered.
    - Which files you expect to create or change (from reading the code in Step 2).
@@ -119,7 +134,7 @@ If existing tests fail because of your change, fix the cause in your code. If yo
 3. Commit only the files you created or changed for this story: `git add <each file>`, never `git add -A` or `git add .`. Include `qa-shared/api-doc/<STORY-ID>.openapi.yaml` when it was written. Never stage `.env`, `.mcp.json`, `.vscode/mcp.json`, `node_modules`, `coverage` or `reports/`.
 4. Commit message: `feat(<module>): <what the story delivers> (<STORY-ID>)`, with a body that lists the acceptance criteria and any `dev_code_review`/`dev_architecture_review` finding left unfixed.
 5. Push the branch: `git push -u origin <branch>`. Never force-push.
-6. Open the PR with `gh pr create --base <chosen branch> --head <branch> --title "<STORY-ID>: <story title>" --body-file <temp file>` (write the body to a temp file in the system temp folder). The body has: the story id and title, the acceptance criteria as a checklist (ticked only if done), the files changed, the API spec path (or "no API change"), any `dev_code_review`/`dev_architecture_review` finding left unfixed, how to run it locally, and what was not checked (for example "no new tests; run `/write-unit-tests`").
+6. Open the PR with `gh pr create --base <chosen branch> --head <branch> --title "<STORY-ID>: <story title>" --body-file <temp file>` (write the body to a temp file in the system temp folder). The body has: the story id and title, the acceptance criteria as a checklist (ticked only if done), the files changed, the API spec path (or "no API change"), any `dev_code_review`/`dev_architecture_review` finding left unfixed, how to run it locally, and what was not checked (for example "no new tests yet; the unit-test step runs next").
 7. If `gh` is missing or not logged in, or the push is rejected, say exactly what failed and give the commands for the user to run. Do not try another way around it.
 
 ## Final message to the user
@@ -131,11 +146,12 @@ Short:
 - The API spec path, or "no API change".
 - `dev_code_review`/`dev_architecture_review` findings and how each was resolved, or "no findings". Report paths: `reports/dev-agents/latest/code-review.html`, `reports/dev-agents/latest/architecture-review.html`.
 - Anything left out of scope, any assumption you made, and what is lost on a server restart.
-- Next: "Run `/write-unit-tests <PR link> <STORY-ID>` to write the unit tests, `/api-test <STORY-ID>` for the API tests (from the ShopNest-API-Automation repo), then `/ui-gap <STORY-ID>` (from the ShopNest-AI-Automation-Framework repo)."
+- Next: "Write the unit tests with the dev_unit tools of the spurqlabs-qa MCP server, using this story id. Then `/api-test <STORY-ID>` for the API tests (from the ShopNest-API-Automation repo) and `/ui-gap <STORY-ID>` (from the ShopNest-AI-Automation-Framework repo)."
 
 ## Hard rules
 
-- No MCP tools. No SpurQuality, RAG or database.
+- The only MCP call is the one read of the story from SpurQuality in Step 1. Never write to SpurQuality, never use any other MCP tool, and no RAG or database.
+- Never write or change a story, an acceptance criterion or a requirement yourself. Implement only what SpurQuality returned.
 - Implement only what the story's acceptance criteria say. Never build extra features or change unrelated code.
 - Never write or edit tests here.
 - Never write secrets, tokens or passwords into code, spec or PR.
